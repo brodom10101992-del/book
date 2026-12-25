@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="km"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>សៀវភៅថ្នាំ — ចូលប្រើ</title>
+<style>
+body{margin:0;font:16px/1.8 "Noto Sans Khmer",sans-serif;background:#0b4a5c;color:#fff;padding:32px 20px}
+main{max-width:360px;margin:auto}
+h1{font-size:24px;text-align:center}
+input,button{box-sizing:border-box;width:100%;padding:12px;margin:6px 0;border-radius:12px;border:0;font:inherit;font-size:16px}
+button{background:#e8b94a;color:#06303b;font-weight:700}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>📘 សៀវភៅថ្នាំ</h1>
+<div id="login">
+  <input id="em" type="email" placeholder="Email" autocomplete="username">
+  <input id="pw" type="password" placeholder="ពាក្យសម្ងាត់" autocomplete="current-password">
+  <button id="in">ចូល</button>
+</div>
+<div id="menu" hidden>
+  <button id="open">បើកសៀវភៅ</button>
+  <div id="admin" hidden>
+    <p>Update៖ ជ្រើសឯកសារ HTML ដើមរបស់អ្នក</p>
+    <input id="file" type="file" accept=".html,text/html">
+    <button id="up">Upload</button>
+  </div>
+  <button id="out">ចាកចេញ</button>
+</div>
+<p id="msg"></p>
+</main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const ADMIN = "brodom10101992@gmail.com";
+const app = initializeApp({
+  apiKey: "AIzaSyAfLwO1jtzi0bOlOp5MylDoCxxtkkHfx9Y",
+  authDomain: "pharmacy-book-e5d38.firebaseapp.com",
+  projectId: "pharmacy-book-e5d38",
+  appId: "1:1060267163688:web:59d718ee65c3655c80751d"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const say = t => $("msg").textContent = t;
+
+$("in").onclick = async () => {
+  say("កំពុងចូល…");
+  try { await signInWithEmailAndPassword(auth, $("em").value.trim(), $("pw").value); say(""); }
+  catch (e) { say("ចូលមិនបាន៖ " + e.code); }
+};
+$("out").onclick = () => signOut(auth);
+onAuthStateChanged(auth, u => {
+  $("login").hidden = !!u;
+  $("menu").hidden = !u;
+  $("admin").hidden = !u || u.email !== ADMIN;
+});
+
+$("open").onclick = async () => {
+  say("កំពុងទាញទិន្នន័យ…");
+  try {
+    const meta = await getDoc(doc(db, "book", "meta"));
+    if (!meta.exists()) return say("មិនទាន់មានទិន្នន័យ។ សូម Upload សិន។");
+    const parts = await Promise.all(Array.from({ length: meta.data().n }, (_, i) => getDoc(doc(db, "book", "p" + i))));
+    const html = parts.map(p => p.data().t).join("");
+    document.open(); document.write(html); document.close();
+  } catch (e) { say("បើកមិនបាន៖ " + e.code); }
+};
+
+$("up").onclick = async () => {
+  const f = $("file").files[0];
+  if (!f) return say("សូមជ្រើសឯកសារសិន");
+  say("កំពុង Upload…");
+  try {
+    const chars = Array.from(await f.text()), size = 200000, batch = writeBatch(db);
+    let n = 0;
+    for (let i = 0; i < chars.length; i += size, n++)
+      batch.set(doc(db, "book", "p" + n), { t: chars.slice(i, i + size).join("") });
+    batch.set(doc(db, "book", "meta"), { n });
+    await batch.commit();
+    say("Upload រួចរាល់ ✅");
+  } catch (e) { say("Upload មិនបាន៖ " + e.code); }
+};
+</script></body></html>
